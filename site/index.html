@@ -87,6 +87,16 @@ h3 { margin: 0 0 6px; font-size: 18px; }
 .live .stat small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .live .stat.pending b { color: var(--muted); font-size: 18px; }
 .updated { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.nights { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+.nights[hidden] { display: none; }
+.nights-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; color: var(--muted); }
+.nights-head b { color: var(--text); font-weight: 600; }
+.nights-row { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+.night { height: 22px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); }
+.night.ok { background: var(--z-trusted); border-color: transparent; }
+.night.fail { background: #dc2626; border-color: transparent; }
+.nights-axis { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 6px; }
+@media (max-width: 560px) { .nights-row { gap: 2px; } .night { height: 16px; border-radius: 2px; } }
 .updated.stale { color: var(--z-dmz); }
 .live-note { color: var(--muted); font-size: 13.5px; margin: 14px 0 0; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--z-trusted); margin-right: 8px; vertical-align: 1px; box-shadow: 0 0 0 0 color-mix(in srgb, var(--z-trusted) 60%, transparent); animation: pulse 2.4s infinite; }
@@ -230,6 +240,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
         <span class="updated" id="liveUpdated"></span>
       </div>
       <div class="stats" id="liveStats"></div>
+      <div class="nights" id="backupNights" hidden></div>
       <p class="live-note">Hourly, aggregate numbers, pushed to this page from the hypervisor. The web server never talks to the rest of the lab.</p>
     </div>
   </section>
@@ -356,6 +367,31 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
     var h = Math.round(m / 60);
     return h < 48 ? h + " h ago" : Math.round(h / 24) + " days ago";
   }
+  /* 30 completed nights of the 02:00 backup job, oldest first: "ok", "fail" or "none" */
+  function renderNights(h) {
+    var box = document.getElementById("backupNights");
+    if (!box || !h || !h.nights || !h.nights.length || !h.end) return;
+    var end = new Date(h.end + "T12:00:00"), n = h.nights.length, ok = 0, failed = 0, cells = [];
+    if (isNaN(end.getTime())) return;
+    function day(i) {
+      var d = new Date(end.getTime());
+      d.setDate(d.getDate() - (n - 1 - i));
+      return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+    h.nights.forEach(function (st, i) {
+      var cls = st === "ok" ? "ok" : st === "fail" ? "fail" : "none";
+      if (cls === "ok") ok++;
+      if (cls === "fail") failed++;
+      var what = cls === "ok" ? "backup OK" : cls === "fail" ? "backup failed" : "no backup recorded";
+      cells.push('<span class="night ' + cls + '" title="' + esc(day(i) + ": " + what) + '"></span>');
+    });
+    var summary = ok + " of " + n + " nights backed up" + (failed ? ", " + failed + " failed" : "");
+    box.innerHTML =
+      '<div class="nights-head"><span><b>Nightly backups</b> · last ' + n + " nights</span><span>" + esc(summary) + "</span></div>" +
+      '<div class="nights-row" role="img" aria-label="' + esc("Nightly backups, last " + n + " nights: " + summary) + '">' + cells.join("") + "</div>" +
+      '<div class="nights-axis"><span>' + esc(day(0)) + "</span><span>" + esc(day(n - 1)) + "</span></div>";
+    box.hidden = false;
+  }
   function renderLive(s) {
     var tiles = [];
     function tile(value, label, note, pending) {
@@ -375,6 +411,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
     if (s.patched && s.patched.last_date) tile(fmtDate(s.patched.last_date), "last security patch", "installed automatically");
     if (!tiles.length) return;
     document.getElementById("liveStats").innerHTML = tiles.join("");
+    renderNights(s.backup_history);
     var upd = document.getElementById("liveUpdated");
     var live = document.getElementById("live");
     var t = new Date(String(s.updated).replace(/([+-]\d\d)(\d\d)$/, "$1:$2")).getTime();

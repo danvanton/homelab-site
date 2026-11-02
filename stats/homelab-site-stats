@@ -61,12 +61,17 @@ def guests():
     return {"running": running, "total": len(rows)}
 
 
-def backups():
+def nightly_runs():
+    """Finished scheduled backup-job runs, newest first."""
     tasks = json.loads(run(["pvesh", "get", f"/nodes/{C['PVE_NODE']}/tasks", "--typefilter", "vzdump",
-                            "--limit", "200", "--output-format", "json"]))
+                            "--limit", "500", "--output-format", "json"]))
     # Scheduled job runs cover all guests and have no guest id; one-off backups do.
-    nightly = sorted((t for t in tasks if not t.get("id") and "endtime" in t),
-                     key=lambda t: t["starttime"], reverse=True)
+    return sorted((t for t in tasks if not t.get("id") and "endtime" in t),
+                  key=lambda t: t["starttime"], reverse=True)
+
+
+def backups():
+    nightly = nightly_runs()
     if not nightly:
         return None
     streak = 0
@@ -78,6 +83,77 @@ def backups():
     return {"last_ok": last.get("status") == "OK",
             "last_date": time.strftime("%Y-%m-%d", time.localtime(last["starttime"])),
             "streak": streak}
+
+
+def _day(ts):
+    return time.strftime("%Y-%m-%d", time.localtime(ts))
+
+
+def _scheduled_runs_from_journal(days=40):
+    """{date: "ok"|"fail"} from pvescheduler's journal lines.
+
+    Proxmox's task list keeps only about two weeks of backup runs; the journal keeps months.
+    A run is OK when the same scheduler process later logs "Backup job finished successfully".
+    A run still without that line after 12 hours counts as failed.
+    """
+    out = run(["journalctl", "-t", "pvescheduler", "--since", f"-{days} days", "-o", "short-unix", "--no-pager"],
+              timeout=120)
+    starts, finished = {}, set()
+    for line in out.splitlines():
+        parts = line.split(None, 3)  # epoch host tag[pid]: message
+        if len(parts) < 4 or "[" not in parts[2]:
+            continue
+        pid = parts[2][parts[2].index("[") + 1:parts[2].index("]")]
+        if "starting new backup job" in parts[3]:
+            starts[pid] = float(parts[0])
+        elif "Backup job finished successfully" in parts[3]:
+            finished.add(pid)
+    res = {}
+    for pid, ts in starts.items():
+        if pid not in finished and time.time() - ts < 12 * 3600:
+            continue  # may still be running
+        day = _day(ts)
+        res[day] = "fail" if res.get(day) == "fail" or pid not in finished else "ok"
+    return res
+
+
+def backup_history(nights=30):
+    """One entry per night, oldest first: "ok", "fail" or "none" (no job run recorded).
+
+    Only finished runs count, and a night's date is the day the job started (02:00), so the
+    page shows completed nights, never what is running right now. Results are kept in
+    OUT_DIR/backup-nights.json, so nights that age out of the journal and task list stay.
+    """
+    import datetime
+    path = f"{C['OUT_DIR']}/backup-nights.json"
+    try:
+        with open(path) as f:
+            by_day = json.load(f)
+    except (FileNotFoundError, ValueError):
+        by_day = {}
+    found = safe(_scheduled_runs_from_journal) or {}
+    for t in nightly_runs():  # the task list has the exact status; it wins for its nights
+        day = _day(t["starttime"])
+        ok = t.get("status") == "OK"
+        found[day] = "ok" if ok and found.get(day) != "fail" else "fail"
+    by_day.update(found)
+    today = datetime.date.today()
+    keep_from = (today - datetime.timedelta(days=90)).isoformat()
+    by_day = {d: s for d, s in sorted(by_day.items()) if d >= keep_from}
+    os.makedirs(C["OUT_DIR"], exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(by_day, f, indent=0)
+    os.replace(path + ".tmp", path)
+    if not by_day:
+        return None
+    # Calendar dates, not 24-hour steps: a daylight-saving change must not repeat or skip a day.
+    end = today if today.isoformat() in by_day else today - datetime.timedelta(days=1)
+    days = [(end - datetime.timedelta(days=i)).isoformat() for i in range(nights - 1, -1, -1)]
+    streak, d = 0, end
+    while by_day.get(d.isoformat()) == "ok":  # full kept history, not just the 30 shown
+        streak += 1
+        d -= datetime.timedelta(days=1)
+    return {"end": days[-1], "nights": [by_day.get(d, "none") for d in days], "streak": streak}
 
 
 def media():
@@ -122,10 +198,18 @@ def uptime():
 
 
 def main():
+    history = safe(backup_history)
+    nightly = safe(backups)
+    if nightly and history:
+        # The task list only reaches back about two weeks; the kept history goes further.
+        nightly["streak"] = max(nightly["streak"], history.pop("streak"))
+    elif history:
+        history.pop("streak")
     stats = {
         "updated": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "guests": safe(guests),
-        "backups": safe(backups),
+        "backups": nightly,
+        "backup_history": history,
         "media": safe(media),
         "llm": safe(llm),
         "patched": safe(patched),
