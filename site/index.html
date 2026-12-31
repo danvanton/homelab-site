@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dan's Homelab</title>
-<meta name="description" content="A tour of my homelab: a segmented network, a Proxmox host sharing one RTX 3090 across five workloads, ZFS storage, nightly backups and a hardened self-hosted AI agent.">
+<meta name="description" content="A tour of my homelab: a segmented network, a Proxmox host sharing one RTX 3090 across seven workloads, ZFS storage, nightly backups and a hardened self-hosted AI agent.">
 <meta property="og:title" content="Dan's Homelab">
 <meta property="og:description" content="Segmented network, Proxmox virtualisation, shared-GPU AI and media, ZFS storage and a hardened self-hosted AI agent.">
 <meta property="og:type" content="website">
@@ -215,16 +215,16 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
     <div class="wrap">
       <div class="kicker">Self-hosted, built and run at home</div>
       <h1>My homelab: a small data centre at home</h1>
-      <p class="lede">A segmented network, one hypervisor running twenty-two containers, a single RTX&nbsp;3090 shared by AI, media and game streaming, ZFS storage with nightly backups, and a self-hosted AI agent I locked down to least privilege. This page is served from the lab itself.</p>
+      <p class="lede">A segmented network, one hypervisor running twenty-nine containers, a single RTX&nbsp;3090 shared by AI, media, photos and game streaming, ZFS storage with nightly backups, and a self-hosted AI agent I locked down to least privilege. This page is served from the lab itself.</p>
       <div class="tags">
         <span class="tag">Proxmox VE</span><span class="tag">LXC / KVM</span><span class="tag">TrueNAS SCALE · ZFS</span><span class="tag">Proxmox Backup Server</span><span class="tag">VLANs · Firewalls · IPS</span><span class="tag">Cloudflare Tunnel</span><span class="tag">Docker</span><span class="tag">NVIDIA / CUDA</span><span class="tag">Ollama · local LLMs</span><span class="tag">systemd</span><span class="tag">Bash · Python</span>
       </div>
       <div class="stats">
-        <div class="stat"><b>22 + 2</b><span>containers + VMs</span></div>
+        <div class="stat"><b>29 + 2</b><span>containers + VMs</span></div>
         <div class="stat"><b>5</b><span>network zones (VLANs)</span></div>
-        <div class="stat"><b>1 GPU</b><span>shared by 5 workloads</span></div>
+        <div class="stat"><b>1 GPU</b><span>shared by 7 workloads</span></div>
         <div class="stat"><b>27 TB</b><span>raw ZFS storage</span></div>
-        <div class="stat"><b>~100 tok/s</b><span>local 27B LLM</span></div>
+        <div class="stat"><b>~150 tok/s</b><span>local 95B LLM</span></div>
         <div class="stat"><b>02:00</b><span>nightly backup, every guest</span></div>
       </div>
     </div>
@@ -286,7 +286,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
         <div class="card"><h3>Hypervisor</h3><dl>
           <dt>OS</dt><dd>Proxmox VE</dd>
           <dt>CPU</dt><dd>Ryzen 9 5950X, 16c / 32t</dd>
-          <dt>RAM</dt><dd>64 GB DDR4</dd>
+          <dt>RAM</dt><dd>128 GB DDR4</dd>
           <dt>GPU</dt><dd>RTX 3090, 24 GB</dd>
           <dt>Disks</dt><dd>1 TB + 500 GB NVMe (LVM-thin), mirrored SSD boot</dd>
         </dl></div>
@@ -444,10 +444,14 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
       desc: "Small single-purpose services that organise the library, match metadata and subtitles, and take requests." },
     { id: "makemkv", name: "Disc-import pipeline", cat: "Media", zone: "server", where: "nas",
       desc: "Rips my own Blu-rays and DVDs, works out titles and episodes, and files them in the library. The AI agent proposes, I approve each disc." },
-    { id: "llm", name: "Ollama (local LLM)", cat: "AI", zone: "server", gpu: true, where: "pve",
-      desc: "Serves Qwen 27B with a 64K context at roughly 100 tokens/s on the RTX 3090. An 8-bit KV cache and flash attention keep the whole model in VRAM, and speculative decoding with the model's own draft head roughly doubles speed. No chat data leaves the house." },
+    { id: "llm", name: "Strata (main LLM)", cat: "AI", zone: "server", gpu: true, where: "pve",
+      desc: "Serves NemoChonk Nano, a 95B mixture-of-experts model, with a 256K context at roughly 150 tokens/s. The model is bigger than the RTX 3090's memory, so part of it stays in system RAM. It runs the AI agent, with no cloud model involved." },
+    { id: "ollama", name: "Ollama", cat: "AI", zone: "server", gpu: true, where: "pve",
+      desc: "Serves smaller local models, around 30B, for side jobs. It gives up the GPU when the main model needs it." },
     { id: "agent", name: "Hermes Agent", cat: "AI", zone: "server", where: "pve", vm: true,
-      desc: "A self-hosted AI agent, running on the local Ollama model, that I message from Discord. It reads the lab's docs, checks health and runs approved jobs, inside a sandbox with least-privilege access." },
+      desc: "A self-hosted AI agent, running on the local LLM, that I message from Discord. It reads the lab's docs, checks health and runs approved jobs, inside a sandbox with least-privilege access." },
+    { id: "photos", name: "Photo library", cat: "Media", zone: "server", gpu: true, where: "pve",
+      desc: "Self-hosted photo library. Search by content runs on the shared GPU, not in a cloud service." },
     { id: "gaming", name: "Steam Headless", cat: "Gaming", zone: "internal", gpu: true, where: "pve",
       desc: "A gaming PC with no screen: Steam runs in a container on the shared GPU and streams with Sunshine and Moonlight at 60 FPS, with a virtual DualSense controller." },
     { id: "dns", name: "Network-wide DNS", cat: "Infrastructure", zone: "server", where: "pve",
@@ -458,8 +462,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
       desc: "Outbound-only tunnel that publishes chosen web apps, including this site, without opening a port." },
     { id: "remote", name: "Private remote access", cat: "Infrastructure", zone: "server", where: "pve",
       desc: "Lets my own devices reach the lab from anywhere, without exposing it." },
-    { id: "dash", name: "Dashboards", cat: "Infrastructure", zone: "server", where: "pve",
-      desc: "Live status of every service, including custom tiles that show pending updates." },
+    { id: "dash", name: "Dashboards and metrics", cat: "Infrastructure", zone: "server", where: "pve",
+      desc: "One front page with service status and graphs of GPU, power, network and backups, fed by a metrics store that keeps 90 days of history. Alerts go to Discord." },
     { id: "site", name: "This website", cat: "Infrastructure", zone: "dmz", where: "pve",
       desc: "A static site in a minimal nginx container in the DMZ, published through the tunnel." },
     { id: "ups", name: "UPS shutdown orchestration", cat: "Infrastructure", zone: "server", where: "nas",
@@ -469,7 +473,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
     { id: "pbs", name: "Proxmox Backup Server", cat: "Storage & backup", zone: "server",
       desc: "Deduplicated nightly backups of every guest, pruned 7 daily / 4 weekly / 3 monthly and verified every week." },
     { id: "updates", name: "Update pipeline", cat: "Storage & backup", zone: "server", where: "pve",
-      desc: "Security updates install automatically after the nightly backup. Bigger updates run through a pipeline that snapshots first and rolls back if a health check fails." }
+      desc: "Security updates install automatically after the nightly backup. Bigger updates run through a pipeline, in a container of its own, that snapshots first and rolls back if a health check fails." }
   ];
 
   var EDGE = [
@@ -493,27 +497,34 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
   };
 
   var HOSTS = [
-    { id: "pve", name: "Proxmox VE host", d: "22 containers + AI agent VM · RTX 3090", span: 1,
-      title: "Proxmox VE hypervisor", body: "Runs almost everything, as lightweight LXC containers plus one VM for the AI agent.",
-      points: ["One RTX 3090 passed through to five containers at once (AI, two media servers, gaming, vision)", "NVIDIA driver pinned to the same version on host and every GPU guest", "Containers with a second network leg never take a default route from it"] },
+    { id: "pve", name: "Proxmox VE host", d: "29 containers + 2 VMs · RTX 3090", span: 1,
+      title: "Proxmox VE hypervisor", body: "Runs almost everything, as lightweight LXC containers plus two VMs.",
+      points: ["One RTX 3090 shared by seven containers (two LLM servers, two media servers, photos, gaming, vision)", "NVIDIA driver pinned to the same version on host and every GPU guest", "Containers with a second network leg never take a default route from it"] },
     { id: "nas", name: "TrueNAS SCALE", d: "ZFS storage",
       title: "TrueNAS SCALE", body: "The storage box. Media and downloads reach the hypervisor over NFS.",
       points: ["ZFS with snapshots and scrubs", "Alerts go to a private Discord server, as do backup and update notices", "Controls the UPS and shuts down last on a power cut"] }
   ];
 
   var PROJECTS = [
-    { ttl: "One GPU, five workloads",
-      hook: "A 24 GB card shared by an LLM, two media servers, a game streamer and a vision app, without them stepping on each other.",
-      problem: ["The local LLM takes about 21 of 24 GB of VRAM while loaded.", "Start a game at the same time and the model spills onto the CPU (about 1 token/s) or the game stutters.", "All five containers need the exact same NVIDIA userspace as the host kernel module."],
-      did: ["Wrote a systemd watchdog that checks every 30 s for a running game (Steam's launcher process or a connected stream).", "On a game it pauses the AI agent and stops the LLM server; about 2 minutes after the game ends it brings both back.", "Pinned the driver on the host and in every guest, and documented the upgrade order, which ends with a reboot."],
-      result: ["Games get the whole card; the agent replies \"paused\" instead of hanging.", "No more out-of-memory failures on GPU jobs."],
-      nums: [["21 / 24 GB", "VRAM used by the LLM"], ["30 s", "check interval"], ["~2 min", "resume delay"]],
+    { ttl: "One GPU, seven workloads",
+      hook: "A 24 GB card shared by two LLM servers, two media servers, a photo library, a game streamer and a vision app.",
+      problem: ["Either LLM takes about 21 of 24 GB of VRAM while loaded, so only one fits at a time.", "Start a game at the same time and a model can spill onto the CPU (about 1 token/s) or the game stutters.", "All seven containers need the exact same NVIDIA userspace as the host kernel module."],
+      did: ["Wrote a systemd watchdog that checks every 30 s for a running game (Steam's launcher process or a connected stream).", "On a game it pauses the AI agent and stops both LLM servers; about 2 minutes after the game ends it brings them back.", "Made each LLM unload after 5 idle minutes, and the main one ask the other to give up the card before it loads.", "Pinned the driver on the host and in every guest, and documented the upgrade order, which ends with a reboot."],
+      result: ["Games get the whole card; the agent replies \"paused\" instead of hanging.", "The main LLM takes the card over from an idle one in about 30 seconds."],
+      nums: [["21 / 24 GB", "VRAM used by one LLM"], ["30 s", "check interval"], ["~2 min", "resume delay"]],
       tags: ["systemd", "NVIDIA", "LXC", "Bash"] },
+    { ttl: "Running a 95B model on a 24 GB card",
+      hook: "The AI agent moved from a 30B model to one three times the size, on the same GPU, and got faster.",
+      problem: ["The model's files are about 39 GB, far more than the card holds.", "The agent wants a long context, which takes VRAM too.", "The media servers still need room on the same card for video transcoding."],
+      did: ["Picked a mixture-of-experts model (NemoChonk Nano, 3-bit), which uses only a small part of its weights for each token.", "Ran it on Strata, an engine that keeps the busiest parts on the GPU and the rest in system RAM, after doubling the host to 128 GB.", "Raised the context to 256K and checked that it could still find a code hidden in a 242K-token chat.", "Found that the engine filled the card and broke video transcoding, so I reserved 3.5 GB. That costs about 15% of its speed."],
+      result: ["In 24 test runs it took about half the time of the old model.", "It passed 22 of 24 and the old model all 24. Both misses were the same name misspelled when read from a picture, so I don't trust it for that.", "4K transcodes run alongside a full-length chat without errors."],
+      nums: [["92-116 → ~150", "tokens/s, old and new model"], ["273 → 145 s", "same 24 test runs"], ["256K", "tokens of context"]],
+      tags: ["LLM", "Mixture of experts", "Strata", "CUDA", "Benchmarking"] },
     { ttl: "Locking down Hermes, my self-hosted AI agent",
       hook: "An agent that can run commands is useful and dangerous. I gave it least privilege, then went looking for ways out.",
       problem: ["The agent had started with broad access, and once built a container on its own.", "Commands it ran executed on its VM with full rights."],
-      did: ["Moved its terminal into a Docker sandbox with no capabilities.", "Put its hypervisor key behind a gate I wrote in Python: one allow-listed command per call, no shell, secrets redacted from output, every call logged. Full access only inside a time-boxed break-glass window I open.", "Made its gateway access read-only.", "Audited the host side and found a scheduled job that ran Python from a folder the sandbox could write, a sandbox escape by module shadowing. Moved that job into a throwaway container with the sandbox's own rights."],
-      result: ["Tested the gate with 101 allow and deny cases, then again from inside the sandbox.", "The agent still checks health, imports discs and runs updates, through named, logged actions."],
+      did: ["Moved its terminal into a Docker sandbox with no capabilities.", "Put its hypervisor key behind a gate I wrote in Python: one allow-listed command per call, no shell, secrets redacted from output, every call logged. Full access only inside a time-boxed break-glass window I open.", "Made its gateway access read-only.", "Audited the host side and found a scheduled job that ran Python from a folder the sandbox could write, a sandbox escape by module shadowing. Moved that job into a throwaway container with the sandbox's own rights.", "Moved the update pipeline and its admin keys off the agent's machine, into a container the agent cannot log in to."],
+      result: ["Tested the gate with 101 allow and deny cases, then again from inside the sandbox.", "The agent still checks health, imports discs and requests updates, through named, logged actions."],
       nums: [["101", "gate test cases"], ["0", "capabilities in the sandbox"], ["100%", "of calls logged"]],
       tags: ["Security", "Python", "Docker", "SSH", "Threat modelling"] },
     { ttl: "The game stream that fell apart after ten minutes",
@@ -527,20 +538,20 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space
       hook: "Ollama or vLLM? I built both on the same GPU and measured them through the agent's real workload.",
       problem: ["The agent needs at least 64K tokens of context on a 24 GB card.", "With default settings the model spilled two layers onto the CPU and slowed to about 3 tokens/s."],
       did: ["Built vLLM from source (including CUDA compiler fixes) next to Ollama, one loaded at a time.", "Ran three tasks, three runs each, through the agent itself.", "Tuned Ollama: 8-bit KV cache and flash attention to fit the context, speculative decoding with the model's own draft head, and a core-count sweep."],
-      result: ["Ollama won on raw generation and tied on tool use, so it stayed.", "vLLM was retired, with its build notes kept."],
+      result: ["Ollama won on raw generation and tied on tool use, so it stayed as the agent's engine until the 95B model replaced it.", "vLLM was retired, with its build notes kept."],
       nums: [["~3 → ~115", "tokens/s after KV-cache fix"], ["41 → 65-90", "tokens/s with speculative decoding"], ["+12%", "from 4 → 8 cores; 16 adds 1-3%"]],
       tags: ["LLM", "CUDA", "Ollama", "vLLM", "Benchmarking"] },
     { ttl: "Backups and hands-off updates",
-      hook: "Twenty-odd guests updated automatically, without waking up to a broken lab.",
+      hook: "About thirty guests updated automatically, without waking up to a broken lab.",
       problem: ["Many small containers, each with its own OS to patch.", "Updates that fail at night are worse than no updates."],
-      did: ["Nightly backups of every guest at 02:00 to a deduplicating backup server, plus the hypervisor's own config at 03:30.", "Pruning, garbage collection and a weekly verify of every backup.", "Security-only unattended upgrades on the host, backup server and every container, timed after the backups.", "An update pipeline for bigger upgrades: snapshot, update, health check, roll back on failure, report to Discord."],
+      did: ["Nightly backups of every guest at 02:00 to a deduplicating backup server, plus the hypervisor's own config at 03:30.", "Pruning, garbage collection and a weekly verify of every backup.", "Security-only unattended upgrades on the host, backup server and containers, timed after the backups.", "An update pipeline for bigger upgrades: snapshot, update, health check, roll back on failure, report to Discord."],
       result: ["Patched daily, restorable to any of the last seven days.", "Risky changes always have a known-good restore point behind them."],
       nums: [["7 / 4 / 3", "daily / weekly / monthly kept"], ["weekly", "backup verification"], ["daily", "security patching"]],
       tags: ["Proxmox Backup Server", "ZFS", "unattended-upgrades", "Automation"] },
     { ttl: "A UPS that shuts things down in the right order",
       hook: "A battery only helps if the lab is fully off before it runs out, and the order turned out to matter.",
       problem: ["The media containers on the hypervisor mount their library from the NAS over NFS.", "A shutdown while the NAS was offline hung for nine minutes: processes waiting on NFS cannot be killed, so those containers could not stop until the NAS came back.", "The standard UPS setup only waits for clients to start shutting down, not to finish."],
-      did: ["Put the hypervisor, the NAS and the core network on battery, and everything else on surge protection only.", "Made the NAS the UPS controller (NUT) and the hypervisor a network client.", "Shed load first: after 10 s on battery the GPU-heavy containers (game streaming, the LLM, the vision app) stop, and if power returns they start again.", "Gave the hypervisor its own earlier trigger: after 3 minutes on battery it shuts down, while the NAS waits 5. Unprivileged hooks signal root-owned systemd units, so the monitoring daemon never needs rights to stop guests or the host.", "Set both servers to power on when mains returns, and the UPS to cut and restore its outlets after a shutdown."],
+      did: ["Put the hypervisor, the NAS and the core network on battery, and everything else on surge protection only.", "Made the NAS the UPS controller (NUT) and the hypervisor a network client.", "Shed load first: after 10 s on battery the GPU-heavy containers (game streaming, the LLMs, the vision app) stop, and if power returns they start again.", "Gave the hypervisor its own earlier trigger: after 3 minutes on battery it shuts down, while the NAS waits 5. Unprivileged hooks signal root-owned systemd units, so the monitoring daemon never needs rights to stop guests or the host.", "Set both servers to power on when mains returns, and the UPS to cut and restore its outlets after a shutdown."],
       result: ["Short outages cost a game or an LLM reply, not a full shutdown.", "The hypervisor is off with minutes to spare before the NAS goes, and the lab comes back by itself, in the right order."],
       nums: [["10 s", "until GPU load is shed"], ["3 / 5 min", "hypervisor / NAS on battery"], ["300+ W", "saved under GPU load"]],
       tags: ["UPS", "NUT", "systemd", "NFS", "Linux"] }

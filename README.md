@@ -1,6 +1,6 @@
 # Homelab website
 
-The source of **[lab.hyperyder.com](https://lab.hyperyder.com)**, a public tour of my homelab: a segmented network, a Proxmox host sharing one RTX 3090 across five workloads, ZFS storage, nightly backups, and a self-hosted AI agent locked down to least privilege.
+The source of **[lab.hyperyder.com](https://lab.hyperyder.com)**, a public tour of my homelab: a segmented network, a Proxmox host sharing one RTX 3090 across seven workloads, ZFS storage, nightly backups, and a self-hosted AI agent locked down to least privilege.
 
 The page is served from the lab itself. This repo is how it's built, hosted and kept safe.
 
@@ -22,7 +22,7 @@ The "Lab right now" strip shows hourly, aggregate numbers: service uptime, guest
 
 ```
 Proxmox host (hourly systemd timer)
-  ├─ reads Proxmox, the backup task log, Uptime Kuma's database (read-only), Ollama's log
+  ├─ reads Proxmox, the backup task log, Uptime Kuma's database (read-only), the LLM servers' logs
   ├─ writes stats.json
   └─ pct push ──▶ web container   (a file copy through the hypervisor, not the network)
 ```

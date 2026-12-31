@@ -20,6 +20,8 @@ DEFAULTS = {
     "KUMA_CT": "",                      # Uptime Kuma container (optional)
     "KUMA_DIR": "/opt/uptime-kuma",
     "OLLAMA_CT": "",                    # Ollama container (optional)
+    "STRATA_CT": "",                    # Strata LLM container (optional)
+    "STRATA_UNIT": "strata",            # its systemd unit
     "MEDIA_PATH": "",                   # mounted media share on the host (optional)
     "OUT_DIR": "/var/lib/homelab-site-stats",
 }
@@ -164,13 +166,22 @@ def media():
     return {"library_tb": round(used / 1e12, 1)}
 
 
+def _journal_7d(ct, unit):
+    return run(["pct", "exec", ct, "--", "journalctl", "-u", unit, "--since", "-7d", "-o", "cat"],
+               timeout=120).splitlines()
+
+
 def llm():
-    if not C["OLLAMA_CT"]:
+    """Requests answered by the local LLM servers over 7 days, all servers together."""
+    if not C["OLLAMA_CT"] and not C["STRATA_CT"]:
         return None
-    out = run(["pct", "exec", C["OLLAMA_CT"], "--", "journalctl", "-u", "ollama", "--since", "-7d", "-o", "cat"],
-              timeout=120)
-    chat = ('"/v1/chat/completions"', '"/api/chat"', '"/api/generate"')
-    n = sum(1 for l in out.splitlines() if "[GIN]" in l and "POST" in l and l.rstrip().endswith(chat))
+    n = 0
+    if C["OLLAMA_CT"]:
+        chat = ('"/v1/chat/completions"', '"/api/chat"', '"/api/generate"')
+        n += sum(1 for l in _journal_7d(C["OLLAMA_CT"], "ollama")
+                 if "[GIN]" in l and "POST" in l and l.rstrip().endswith(chat))
+    if C["STRATA_CT"]:
+        n += sum(1 for l in _journal_7d(C["STRATA_CT"], C["STRATA_UNIT"]) if l.startswith("[strata] done:"))
     return {"requests_7d": n}
 
 

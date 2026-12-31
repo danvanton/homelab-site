@@ -29,7 +29,7 @@ sub = ["Segmented network, Proxmox virtualisation, one RTX 3090 shared",
 for i, line in enumerate(sub):
     d.text((X, 222 + i * 40), line, font=sans(30), fill=MUTED)
 
-stats = [("22 + 2", "containers + VMs"), ("5", "network zones"), ("1 GPU", "shared by 5 workloads"), ("27 TB", "ZFS storage")]
+stats = [("29 + 2", "containers + VMs"), ("5", "network zones"), ("1 GPU", "shared by 7 workloads"), ("27 TB", "ZFS storage")]
 gap, top, bh = 20, 340, 132
 bw = (W - 2 * X - gap * (len(stats) - 1)) / len(stats)
 for i, (v, l) in enumerate(stats):
